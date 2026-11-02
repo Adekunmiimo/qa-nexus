@@ -4,7 +4,7 @@ This is your study guide to the code currently in QA Nexus. Read it alongside
 the files rather than trying to memorise everything at once. Each major section
 explains a concept, why it matters, and where it appears in our project.
 
-The project currently has **10 SauceDemo UI test cases, 2 HTTPBin API cases, and
+The project currently has **10 SauceDemo UI test cases, 3 HTTPBin API cases, and
 1 Python.org smoke test**. It has a Login Page Object, reusable fixtures, failure
 screenshots and traces, and HTML reporting. A backend, database, React dashboard, and
 GitHub Actions pipeline are **planned, not implemented**.
@@ -70,7 +70,7 @@ together. We introduce structure when it solves a real problem.
 | [tests/ui/test_login.py](../tests/ui/test_login.py) | Seven authentication cases |
 | [tests/ui/test_cart.py](../tests/ui/test_cart.py) | Independent addition and removal workflows |
 | [tests/ui/test_logout.py](../tests/ui/test_logout.py) | Logout and product-route protection |
-| [tests/api/test_httpbin.py](../tests/api/test_httpbin.py) | GET response/query validation and expected 404 |
+| [tests/api/test_httpbin.py](../tests/api/test_httpbin.py) | GET/query validation, expected 404, and JSON POST echo |
 | [tests/api/conftest.py](../tests/api/conftest.py) | Isolated Requests Session setup and cleanup |
 | [tests/ui/conftest.py](../tests/ui/conftest.py) | Shared fixtures, CLI options, and diagnostic hooks |
 | [pages/login_page.py](../pages/login_page.py) | Login locators and reusable login action |
@@ -279,7 +279,7 @@ reads process values, not `.env` automatically.
 | Test scenario | Behavior or situation to investigate | User submits invalid credentials |
 | Test case | A concrete check with starting conditions, inputs, actions, and expected results | Invalid password produces the specified error and no access |
 | Test suite | Related collection of test cases | Our SauceDemo UI cases |
-| Test run | One execution of selected cases | A command that executes all thirteen cases |
+| Test run | One execution of selected cases | A command that executes all fourteen cases |
 | Test data | Inputs used by a test | Credentials, product name, expected price |
 | Precondition | State required before exercising the behavior | Logged in with an item in the cart before removal |
 | Expected result | What should happen according to the requirement | Cart is empty after its last item is removed |
@@ -639,10 +639,10 @@ python -m pytest tests/ui/test_cart.py -v --headed --slowmo 500
 # Collect without running browser tests
 python -m pytest --collect-only -q
 
-# Two API cases; no browser or credentials required
+# Three API cases; no browser or credentials required
 python -m pytest tests/api -v
 
-# Full thirteen-test suite and HTML report
+# Full fourteen-test suite and HTML report
 python -m pytest -v --html=reports/report.html --self-contained-html
 
 # Open the generated report
@@ -726,7 +726,11 @@ now implemented at an introductory level; a QA Nexus backend is still planned.
 | Endpoint | Address/route and supported operation exposed by a service | GET https://httpbin.org/get |
 | Client | Software sending a request | Our Requests Session |
 | Server | Software handling that request | HTTPBin's service |
-| GET | HTTP method intended to retrieve a representation without changing server state | Both current API cases |
+| GET | HTTP method intended to retrieve a representation without changing server state | Query echo and deliberate 404 cases |
+| POST | HTTP method submitting content for processing by the target resource | Our JSON echo case |
+| Payload | Data carried in a request body | The project/test_run/tags dictionary sent to /post |
+| Serialization | Converting in-memory values to a transport representation | json=payload encodes Python data as JSON |
+| Deserialization | Converting received data into usable values | response.json() parses JSON into Python objects |
 | Query parameter | Key/value input in the URL query string | project=qa-nexus |
 | Header | Request/response metadata field | Accept and Content-Type |
 | Accept | Request header describing preferred response formats | application/json |
@@ -766,8 +770,35 @@ their Python failure output is included in the HTML result report.
 
 The API fixture is in tests/api, so it does not interfere with the UI fixtures
 in tests/ui. Its Session cookies and the browser context's cookies are separate.
-The complete suite now has thirteen cases. Requests is the fourth direct package
+The complete suite now has fourteen cases. Requests is the fourth direct package
 in requirements.txt; its supporting dependencies are installed by pip.
+
+### POST and payload round trips
+
+The third API case sends a Python dictionary to HTTPBin's `/post` endpoint using
+`json=payload`. Requests converts the dictionary to JSON and sets Content-Type:
+application/json. A nested dictionary becomes a JSON object, a list becomes an
+array, True becomes true, and None becomes null. response.json() converts the
+echoed JSON response back into Python values.
+
+Our test checks status and response media type first, then the complete echoed
+payload, echoed request Content-Type, and an empty form dictionary. We use a
+controlled expected dictionary instead of hardcoding the entire server response,
+which also contains changing metadata. This does not formally validate every
+field's type against a schema; Python equality can treat some different numeric
+types as equal. Formal schema validation is a separate later increment.
+
+`json=payload` and `data=payload` are not interchangeable. With a dictionary,
+data= normally sends form-encoded fields; json= sends structured JSON. A manually
+encoded JSON string passed through data= requires explicit content-type handling.
+Using json= avoids unnecessary manual serialization for our current test.
+
+POST does not always create a record and does not always return 201 Created.
+HTTPBin's echo endpoint returns 200 OK without saving a test run. The sample
+test_run field is demonstration input, not data from QA Nexus's future database.
+Always assert the status required by the endpoint's contract. Do not assume POST
+requests to unrelated services are safe to repeat; this test uses a service
+specifically designed to echo test requests.
 
 For reference, see the [Requests quickstart](https://requests.readthedocs.io/en/latest/user/quickstart/)
 and [timeout documentation](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts).
@@ -780,7 +811,7 @@ when presenting QA Nexus. Do not install their dependencies just to study the te
 | Term | Definition | Intended future use |
 | --- | --- | --- |
 | REST | Architectural style using resources and standard web semantics | Design QA Nexus resource APIs |
-| Additional HTTP methods | Operations such as POST, PUT, PATCH, DELETE | Future creation, replacement, updates, and deletion checks; only GET is tested now |
+| Additional HTTP methods | Operations such as PUT, PATCH, DELETE | Future replacement, update, and deletion checks; GET and JSON POST are tested now |
 | Schema | Definition of expected data shape and constraints | Validate API payloads and stored models |
 | Backend | Service-side application logic and data handling | Receive and retrieve real test runs |
 | FastAPI | Python web framework for APIs | Proposed backend framework |

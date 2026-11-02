@@ -282,3 +282,34 @@ variables. The suite uses the public SauceDemo test site and requires internet a
 - Overall Project Progress: Ten SauceDemo UI cases, two API cases, and one original
   smoke test pass. Diagnostics, HTML reporting, LoginPage, and learning guides
   are in place. Owned backend, database, React dashboard, and CI remain ahead.
+
+## JSON POST milestone - 2026-11-02
+
+- Current Phase: Phase 6, API automation.
+- Completed: POST nested JSON to HTTPBin's echo endpoint and verify HTTP 200,
+  JSON response media type, complete echoed payload, request Content-Type,
+  and absence of form-encoded fields.
+- Architecture: Reused the existing function-scoped Requests Session and explicit
+  connect/read timeout. The sample test_run is demonstration input, not a stored
+  database record. No resource is persistently created by the echo service.
+- Files Changed: `tests/api/test_httpbin.py`, `README.md`,
+  `docs/project-concepts-guide.md`, `docs/interview-preparation.md`,
+  `docs/session-summary.md`.
+- Concepts Introduced: Payload, POST, serialization/deserialization, nested JSON,
+  JSON boolean/null mapping, json= versus data=, and contract-specific status codes.
+- Interview Preparation: Added sample answers and explanations for request-body
+  formats, POST 200 versus 201, and complete payload versus single-field checks.
+- Tests Added: `test_post_echoes_json_payload`.
+- Verification: New test passed independently in 1.19 seconds. Full suite with
+  HTML report: fourteen passed in 31.42 seconds. reports/report.html regenerated.
+- Tests Failing: None in the verified runs.
+- Dependencies Installed: None.
+- Limitations: HTTPBin availability affects this test. Echo equality does not
+  prove persistence, application business rules, or formal field-type/schema validity.
+- Suggested Commit: `test: add JSON POST payload validation`.
+- Still Blocked: Nothing.
+- Next Milestone: Parameterize POST payloads to check empty, false/zero, and
+  Unicode input cases with separate readable results, without new dependencies.
+- Overall Project Progress: Ten SauceDemo UI cases, three HTTPBin API cases,
+  and one original smoke test pass. Owned backend/database, dashboard, and CI
+  remain future work.

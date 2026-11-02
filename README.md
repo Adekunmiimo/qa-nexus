@@ -23,8 +23,8 @@ Ten SauceDemo UI scenarios using Python, Pytest, and Playwright:
 - Logout and reject direct product-page access afterward in the same browser context
 
 The original `test_example.py` remains the initial Python.org smoke test.
-Two read-only HTTPBin API cases cover JSON/query parameters and an expected 404.
-Total: **13 test cases** (10 SauceDemo UI, 2 API, and 1 original smoke test).
+Three HTTPBin API cases cover GET/query parameters, an expected 404, and JSON POST.
+Total: **14 test cases** (10 SauceDemo UI, 3 API, and 1 original smoke test).
 
 ## Run the authentication tests
 
@@ -81,7 +81,7 @@ Run authentication and cart tests together:
 .\.venv\Scripts\python.exe -m pytest tests/ui -v
 ```
 
-Expected result: **10 passed**, or **13 passed** with `python -m pytest -v`,
+Expected result: **10 passed**, or **14 passed** with `python -m pytest -v`,
 which also includes API cases and the original Python.org smoke test.
 
 ## Run the API foundation
@@ -90,15 +90,30 @@ which also includes API cases and the original Python.org smoke test.
 .\.venv\Scripts\python.exe -m pytest tests/api -v
 ```
 
-Expected result: **2 passed**. These tests call [HTTPBin](https://httpbin.org/)
+Expected result: **3 passed**. These tests call [HTTPBin](https://httpbin.org/)
 directly using Requests: no browser, credentials, API key, or paid service is needed.
 The public service needs internet access and can experience outages or rate limits.
-Tests make two read-only GET requests; they do not create or delete server data.
+Tests make two GET requests and one POST to a dedicated echo endpoint. They do
+not create persistent resources or delete server data.
 
 - `/get` echoes our query parameters and Accept header. We assert HTTP 200, JSON
   media type, and the controlled response fields.
 - `/status/404` deliberately simulates Not Found. The case passes when it returns
   exactly 404. It demonstrates negative-response checking, not a real deleted resource.
+- `/post` echoes a JSON payload containing nested data, a list, a boolean, and null.
+  We assert HTTP 200, JSON response media type, the full echoed payload, request
+  Content-Type, and absence of form-encoded fields. This is payload round-trip
+  validation, not proof that a real backend stored a test run.
+
+To run only the POST case:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/api/test_httpbin.py::test_post_echoes_json_payload -v
+```
+
+Expected: **1 passed**. `json=payload` lets Requests serialize the Python data and
+set the JSON request header. POST success is 200 for this endpoint; 201 is used
+when the endpoint's contract describes creation, not for every POST request.
 
 `tests/api/conftest.py` provides a function-scoped Requests Session. It centralizes
 the Accept header, reuses connections within a test, and closes after each case.
@@ -162,7 +177,7 @@ and metadata packages. After setting the same credentials, run the full suite:
 .\.venv\Scripts\python.exe -m pytest -v --html=reports/report.html --self-contained-html
 ```
 
-Expected result: **13 passed** and a generated `reports/report.html` file. Open it
+Expected result: **14 passed** and a generated `reports/report.html` file. Open it
 from PowerShell with:
 
 ```powershell
@@ -228,7 +243,7 @@ Python.org smoke test does not use these fixtures and has no automatic diagnosti
 
 These files are debugging artifacts alongside the HTML test-result report.
 A temporary intentional-failure probe validated capture and was removed;
-the normal suite now contains thirteen tests, including two API cases.
+the normal suite now contains fourteen tests, including three API cases.
 
 ## How the tests work
 
@@ -304,8 +319,9 @@ answers in your own words and connect them to the actual code.
 - Why is an application validation error sometimes a passing test result?
 - How do API tests differ from UI tests, and why can a 404 be a passing result?
 - What is the difference between Accept and Content-Type, and why set timeouts?
+- How do json= and data= differ, and does every successful POST return 201?
 
 ## Roadmap
 
-Additional Page Objects where useful, API POST/payload validation,
+Additional Page Objects where useful, further API validation and authentication,
 result persistence, FastAPI, a React dashboard, and GitHub Actions.

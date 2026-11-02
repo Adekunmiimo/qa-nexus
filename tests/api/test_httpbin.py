@@ -34,3 +34,35 @@ def test_expected_not_found_response(api_client: Session):
     # An expected HTTP error is a passing test. Requests does not automatically
     # raise for HTTP 404; raise_for_status() would, so we assert the exact code.
     assert response.status_code == 404, response.text[:300]
+
+
+def test_post_echoes_json_payload(api_client: Session):
+    # A payload is data sent in the request body. These are Python values:
+    # Requests encodes True as JSON true and None as JSON null automatically.
+    payload = {
+        "project": "qa-nexus",
+        "test_run": {"name": "API practice", "passed": 3},
+        "tags": ["api", "learning"],
+        "completed": True,
+        "failure": None,
+    }
+    # json= serializes the dictionary and sets the request Content-Type to
+    # application/json. data= with a dictionary would send form fields instead.
+    # HTTPBin echoes the request; it does not store a test run in a database.
+    response = api_client.post(
+        "https://httpbin.org/post", json=payload, timeout=(5, 15)
+    )
+
+    # POST does not always mean 201 Created. This endpoint's successful echo
+    # response is 200 OK because it does not create a persistent resource.
+    assert response.status_code == 200, response.text[:300]
+    media_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip()
+    assert media_type == "application/json"
+    body = response.json()
+    assert isinstance(body, dict)
+
+    # Check the entire echoed payload, including nested data, rather than just
+    # one field. Ignore unrelated server-generated metadata such as client IP.
+    assert body["json"] == payload
+    assert body["headers"]["Content-Type"] == "application/json"
+    assert body["form"] == {}

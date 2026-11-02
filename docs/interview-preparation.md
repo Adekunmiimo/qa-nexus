@@ -228,3 +228,35 @@ connection pooling, while a fixture gives it a clear lifetime and cleanup.
 Session per case avoids shared client cookies. No browser launch, fixed sleep,
 or blanket retry is needed. A timeout indicates a network/service problem to
 investigate, not permission to weaken the assertion.
+
+## What is a payload, and how do json= and data= differ?
+
+**Sample answer:** A payload is data sent in a request body. In Requests, json=
+serializes Python data to JSON and sets the JSON Content-Type. data= with a
+dictionary normally sends form fields instead, so the formats are not interchangeable.
+
+**Explanation and example:** Our POST payload includes nested test_run data, tags,
+a boolean, and None. Requests maps these to JSON values, and we compare the echoed
+json field with the original dictionary. The empty form field confirms this was
+not submitted as form-encoded data. The equality check is not a formal schema test.
+
+## Does every successful POST return 201 Created?
+
+**Sample answer:** No. The expected status depends on the endpoint's contract.
+201 indicates resource creation, while a POST that processes or echoes data can
+correctly return 200. Other successful statuses may also be appropriate.
+
+**Explanation and example:** HTTPBin's /post echoes our input and returns 200. It
+does not create a QA Nexus database record, so we do not claim this tests persistence.
+Asserting 201 solely because the request method is POST would be an incorrect test.
+
+## Why validate the complete echoed payload instead of one field?
+
+**Sample answer:** A single matching field can hide missing or changed nested
+values. Comparing controlled expected content gives stronger evidence that the
+intended payload was received, while excluding unrelated dynamic server metadata.
+
+**Explanation and example:** Our case checks the nested dictionary, list, boolean,
+and null together, plus the response media type and echoed request header. It
+proves a JSON round trip on the echo service. It does not prove server-side business
+rules, storage, or exact field types; those require additional tests.
