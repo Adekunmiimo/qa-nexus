@@ -4,9 +4,9 @@ This is your study guide to the code currently in QA Nexus. Read it alongside
 the files rather than trying to memorise everything at once. Each major section
 explains a concept, why it matters, and where it appears in our project.
 
-The project currently has **10 SauceDemo UI test cases and 1 Python.org smoke
-test**. It has a Login Page Object, reusable fixtures, failure screenshots and
-traces, and HTML reporting. A backend, database, React dashboard, API tests, and
+The project currently has **10 SauceDemo UI test cases, 2 HTTPBin API cases, and
+1 Python.org smoke test**. It has a Login Page Object, reusable fixtures, failure
+screenshots and traces, and HTML reporting. A backend, database, React dashboard, and
 GitHub Actions pipeline are **planned, not implemented**.
 
 ## Reading map
@@ -23,8 +23,9 @@ GitHub Actions pipeline are **planned, not implemented**.
 10. [A complete test run explained](#10-a-complete-test-run-explained)
 11. [Commands and terminal results](#11-commands-and-terminal-results)
 12. [Git and GitHub](#12-git-and-github)
-13. [Future concepts](#13-future-concepts-not-built-yet)
-14. [Study plan and self-check](#14-study-plan-and-self-check)
+13. [API testing foundation](#13-api-testing-foundation)
+14. [Future concepts](#14-future-concepts-not-built-yet)
+15. [Study plan and self-check](#15-study-plan-and-self-check)
 
 ## 1. What we are building
 
@@ -52,6 +53,7 @@ Our tools have different jobs:
 | Pytest | Test framework and runner | Discover cases, provide fixtures, execute tests, report outcomes |
 | Playwright | Browser automation library | Control Chromium and inspect UI state |
 | pytest-html | Pytest reporting plugin | Generate a readable HTML result report |
+| Requests | Python HTTP client library | Send requests and inspect API responses without a browser |
 | PowerShell | Command shell | Set environment variables and run commands |
 | VS Code | Code editor | Read and edit the project and use its terminal |
 | Git | Version control system | Record local changes as commits |
@@ -68,6 +70,8 @@ together. We introduce structure when it solves a real problem.
 | [tests/ui/test_login.py](../tests/ui/test_login.py) | Seven authentication cases |
 | [tests/ui/test_cart.py](../tests/ui/test_cart.py) | Independent addition and removal workflows |
 | [tests/ui/test_logout.py](../tests/ui/test_logout.py) | Logout and product-route protection |
+| [tests/api/test_httpbin.py](../tests/api/test_httpbin.py) | GET response/query validation and expected 404 |
+| [tests/api/conftest.py](../tests/api/conftest.py) | Isolated Requests Session setup and cleanup |
 | [tests/ui/conftest.py](../tests/ui/conftest.py) | Shared fixtures, CLI options, and diagnostic hooks |
 | [pages/login_page.py](../pages/login_page.py) | Login locators and reusable login action |
 | [pages/__init__.py](../pages/__init__.py) | Marks pages as a regular Python package |
@@ -275,7 +279,7 @@ reads process values, not `.env` automatically.
 | Test scenario | Behavior or situation to investigate | User submits invalid credentials |
 | Test case | A concrete check with starting conditions, inputs, actions, and expected results | Invalid password produces the specified error and no access |
 | Test suite | Related collection of test cases | Our SauceDemo UI cases |
-| Test run | One execution of selected cases | A command that executes all eleven cases |
+| Test run | One execution of selected cases | A command that executes all thirteen cases |
 | Test data | Inputs used by a test | Credentials, product name, expected price |
 | Precondition | State required before exercising the behavior | Logged in with an item in the cart before removal |
 | Expected result | What should happen according to the requirement | Cart is empty after its last item is removed |
@@ -635,7 +639,10 @@ python -m pytest tests/ui/test_cart.py -v --headed --slowmo 500
 # Collect without running browser tests
 python -m pytest --collect-only -q
 
-# Full eleven-test suite and HTML report
+# Two API cases; no browser or credentials required
+python -m pytest tests/api -v
+
+# Full thirteen-test suite and HTML report
 python -m pytest -v --html=reports/report.html --self-contained-html
 
 # Open the generated report
@@ -706,19 +713,74 @@ not remove a file already tracked or erase secrets from past commits. Our curren
 milestones have been pushed to main. The planned feature-branch/PR workflow is
 not yet evidence of an established review process for this project.
 
-## 13. Future concepts: not built yet
+## 13. API testing foundation
+
+Our first API cases target **HTTPBin**, a public HTTP testing service. They do
+not target SauceDemo's backend or a backend that QA Nexus owns. API testing is
+now implemented at an introductory level; a QA Nexus backend is still planned.
+
+| Term | Definition | Current example |
+| --- | --- | --- |
+| API | Defined interface for software to communicate | HTTPBin's HTTP endpoints |
+| HTTP | Protocol for request/response communication | Requests sends a request and receives a response |
+| Endpoint | Address/route and supported operation exposed by a service | GET https://httpbin.org/get |
+| Client | Software sending a request | Our Requests Session |
+| Server | Software handling that request | HTTPBin's service |
+| GET | HTTP method intended to retrieve a representation without changing server state | Both current API cases |
+| Query parameter | Key/value input in the URL query string | project=qa-nexus |
+| Header | Request/response metadata field | Accept and Content-Type |
+| Accept | Request header describing preferred response formats | application/json |
+| Content-Type | Header declaring the actual message-body format | application/json on the successful response |
+| Response body | Data returned with the response | HTTPBin's echoed JSON |
+| Status code | Numeric HTTP response outcome | 200 OK or 404 Not Found |
+| JSON | Structured text format converted to Python data by response.json() | args becomes a dictionary |
+| Session | Requests client object with shared configuration and connection pooling | Function-scoped api_client fixture |
+| Timeout | Limit on waiting for a network operation | Explicit connect/read limits on each request |
+
+The successful case follows this sequence:
+
+1. Pytest creates api_client with the Accept header configured.
+2. client.get sends query parameters using params; Requests handles URL encoding.
+3. We check status 200 and the JSON media type before decoding the body.
+4. We parse JSON and compare the echoed args and Accept header with controlled inputs.
+5. The Session context manager closes the client during teardown.
+
+We do not compare changing values such as client IP addresses. Checks for selected
+fields are not a complete JSON Schema validator. JSON decoding alone does not
+prove HTTP success; an error response can contain valid JSON too.
+
+The negative case calls `/status/404`, an endpoint that deliberately simulates
+Not Found. It does not delete or create any resource. We assert 404 exactly and
+disable automatic redirects for that case. Requests does not automatically throw
+an exception for a 404; calling raise_for_status would raise an HTTPError for it.
+
+`timeout=(5, 15)` sets connect and read timeouts in seconds. The read timeout
+concerns waiting for response data, not a strict total duration for the entire
+test. No request is retried to conceal an unexpected status or outage.
+
+These tests use ordinary assert statements because the HTTP response has arrived.
+Playwright's retrying expect assertions are used for a UI whose state can still
+change. API cases need no browser, headed mode, or SauceDemo credentials, but
+they need internet access. Browser screenshots and traces do not apply to them;
+their Python failure output is included in the HTML result report.
+
+The API fixture is in tests/api, so it does not interfere with the UI fixtures
+in tests/ui. Its Session cookies and the browser context's cookies are separate.
+The complete suite now has thirteen cases. Requests is the fourth direct package
+in requirements.txt; its supporting dependencies are installed by pip.
+
+For reference, see the [Requests quickstart](https://requests.readthedocs.io/en/latest/user/quickstart/)
+and [timeout documentation](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts).
+
+## 14. Future concepts: not built yet
 
 These definitions explain the roadmap. Do not describe them as completed features
 when presenting QA Nexus. Do not install their dependencies just to study the terms.
 
 | Term | Definition | Intended future use |
 | --- | --- | --- |
-| API | Defined interface for software components to communicate | Test services and exchange test-result data |
-| HTTP | Web request/response protocol | Send API requests and interpret responses |
 | REST | Architectural style using resources and standard web semantics | Design QA Nexus resource APIs |
-| HTTP methods | Operations such as GET, POST, PUT, PATCH, DELETE | Read, create, replace, update, or delete appropriate resources |
-| Status code | Numeric response outcome, such as 200, 201, 400, 401, or 404 | Assert API behavior |
-| JSON | Structured text format with objects, arrays, and values | Request/response data |
+| Additional HTTP methods | Operations such as POST, PUT, PATCH, DELETE | Future creation, replacement, updates, and deletion checks; only GET is tested now |
 | Schema | Definition of expected data shape and constraints | Validate API payloads and stored models |
 | Backend | Service-side application logic and data handling | Receive and retrieve real test runs |
 | FastAPI | Python web framework for APIs | Proposed backend framework |
@@ -745,7 +807,7 @@ when presenting QA Nexus. Do not install their dependencies just to study the te
 | Mock | Controlled replacement for a dependency in a test | Possible future isolated tests; current UI tests use the real demo site |
 | AI quality engineering | Evaluation of AI-system behavior, risks, and reliability | Longer-term direction; no AI service is integrated now |
 
-## 14. Study plan and self-check
+## 15. Study plan and self-check
 
 You do not need to master the hooks before understanding your first login test.
 

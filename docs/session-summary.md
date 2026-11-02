@@ -248,3 +248,37 @@ variables. The suite uses the public SauceDemo test site and requires internet a
 - Still Blocked: Nothing.
 - Next Milestone: Study the guide at your own pace, starting with test behavior,
   browser/context/page, fixtures, and LoginPage before the diagnostic hook code.
+
+## First API automation milestone - 2026-11-02
+
+- Current Phase: Phase 6, API automation foundation.
+- Starting Point: User confirmed the existing suite passed before development resumed.
+- Completed: Two read-only HTTPBin tests: GET echoes query parameters and Accept
+  header in JSON; deliberate 404 endpoint verifies expected negative status.
+- Architecture: Function-scoped Requests Session in tests/api/conftest.py, separate
+  from UI fixtures. Each request has explicit connect/read timeouts; no browser,
+  credentials, fixed sleeps, or automatic retries are needed for the API cases.
+- Files Changed: `tests/api/conftest.py`, `tests/api/test_httpbin.py`,
+  `requirements.txt`, `README.md`, `docs/project-concepts-guide.md`,
+  `docs/interview-preparation.md`, `docs/session-summary.md`.
+- Dependencies Added: Requests 2.34.2, with required supporting packages certifi,
+  charset_normalizer, idna, and urllib3. No backend or frontend packages installed.
+- Concepts Introduced: Client/server, GET, query encoding, request/response headers,
+  JSON parsing, status versus payload checks, connect/read timeouts, and Sessions.
+- Interview Preparation: Added sample answers, explanations, and project examples
+  for API versus UI tests, JSON/query parameters, Accept versus Content-Type,
+  expected 404 results, and Session/timeout choices.
+- Tests Added: `test_get_echoes_query_parameters`, `test_expected_not_found_response`.
+- Verification: API-only run: two passed in 3.26 seconds. Full suite with HTML
+  report: thirteen passed in 39.74 seconds. reports/report.html regenerated.
+- Tests Failing: None in the verified runs.
+- Limitations: Public HTTPBin availability affects these tests. They do not cover
+  SauceDemo's backend or an owned QA Nexus API. No POST, formal schema validation,
+  API authentication, or performance threshold has been implemented yet.
+- Suggested Commit: `test: add read-only API automation foundation`.
+- Still Blocked: Nothing.
+- Next Milestone: POST a small JSON payload to a dedicated echo endpoint and
+  verify its response, building on the GET foundation without persistent writes.
+- Overall Project Progress: Ten SauceDemo UI cases, two API cases, and one original
+  smoke test pass. Diagnostics, HTML reporting, LoginPage, and learning guides
+  are in place. Owned backend, database, React dashboard, and CI remain ahead.

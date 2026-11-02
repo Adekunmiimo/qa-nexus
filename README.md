@@ -23,15 +23,17 @@ Ten SauceDemo UI scenarios using Python, Pytest, and Playwright:
 - Logout and reject direct product-page access afterward in the same browser context
 
 The original `test_example.py` remains the initial Python.org smoke test.
+Two read-only HTTPBin API cases cover JSON/query parameters and an expected 404.
+Total: **13 test cases** (10 SauceDemo UI, 2 API, and 1 original smoke test).
 
 ## Run the authentication tests
 
 Use the existing `.venv`. The current environment has Pytest 9.1.1,
-Playwright 1.63.0, pytest-html 4.2.0, and Chromium installed.
+Playwright 1.63.0, pytest-html 4.2.0, Requests 2.34.2, and Chromium installed.
 Direct Python dependencies are recorded in `requirements.txt`. On a fresh
 environment, install them with `python -m pip install -r requirements.txt`, then
 install the browser with `python -m playwright install chromium`. No future
-backend, API, or frontend packages are included yet.
+backend or frontend packages are included yet.
 
 Open https://www.saucedemo.com/ and use the public `standard_user` account and
 password displayed on its login page. In PowerShell, set them for this terminal:
@@ -47,7 +49,7 @@ for the terminal session; no `.env` loader is installed. Use only the public dem
 credentials, and keep real secrets out of source control.
 
 Expected result: **7 passed**, with internet access to SauceDemo required.
-To run the original smoke test too:
+To run everything, including the original smoke test and API cases:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
@@ -79,8 +81,40 @@ Run authentication and cart tests together:
 .\.venv\Scripts\python.exe -m pytest tests/ui -v
 ```
 
-Expected result: **10 passed**, or **11 passed** with `python -m pytest -v`,
-which includes the original Python.org smoke test.
+Expected result: **10 passed**, or **13 passed** with `python -m pytest -v`,
+which also includes API cases and the original Python.org smoke test.
+
+## Run the API foundation
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/api -v
+```
+
+Expected result: **2 passed**. These tests call [HTTPBin](https://httpbin.org/)
+directly using Requests: no browser, credentials, API key, or paid service is needed.
+The public service needs internet access and can experience outages or rate limits.
+Tests make two read-only GET requests; they do not create or delete server data.
+
+- `/get` echoes our query parameters and Accept header. We assert HTTP 200, JSON
+  media type, and the controlled response fields.
+- `/status/404` deliberately simulates Not Found. The case passes when it returns
+  exactly 404. It demonstrates negative-response checking, not a real deleted resource.
+
+`tests/api/conftest.py` provides a function-scoped Requests Session. It centralizes
+the Accept header, reuses connections within a test, and closes after each case.
+It does not reuse the UI fixture or share cookies with browser tests.
+Each request specifies a `(5, 15)` connect/read timeout in seconds. This is not
+a strict 20-second total test deadline. No retries conceal service failures.
+
+Plain Python assertions are appropriate here: the request has already returned
+its response. Browser assertions need retrying because a live page may still change.
+API failures appear in the HTML report and traceback; browser screenshots/traces
+apply only to tests using the UI page fixture. No formal JSON Schema validation
+or response-time performance threshold is implemented in this increment.
+
+See the [Requests quickstart](https://requests.readthedocs.io/en/latest/user/quickstart/)
+for query parameters, JSON handling, and HTTP status checks, and its
+[timeout guide](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts).
 
 ## Watch logout
 
@@ -128,7 +162,7 @@ and metadata packages. After setting the same credentials, run the full suite:
 .\.venv\Scripts\python.exe -m pytest -v --html=reports/report.html --self-contained-html
 ```
 
-Expected result: **11 passed** and a generated `reports/report.html` file. Open it
+Expected result: **13 passed** and a generated `reports/report.html` file. Open it
 from PowerShell with:
 
 ```powershell
@@ -194,7 +228,7 @@ Python.org smoke test does not use these fixtures and has no automatic diagnosti
 
 These files are debugging artifacts alongside the HTML test-result report.
 A temporary intentional-failure probe validated capture and was removed;
-the normal suite still contains eleven tests.
+the normal suite now contains thirteen tests, including two API cases.
 
 ## How the tests work
 
@@ -268,8 +302,10 @@ answers in your own words and connect them to the actual code.
 - Why capture diagnostics before closing the browser context?
 - How does a test-result report differ from screenshots and traces?
 - Why is an application validation error sometimes a passing test result?
+- How do API tests differ from UI tests, and why can a 404 be a passing result?
+- What is the difference between Accept and Content-Type, and why set timeouts?
 
 ## Roadmap
 
-Additional Page Objects where useful, API testing,
+Additional Page Objects where useful, API POST/payload validation,
 result persistence, FastAPI, a React dashboard, and GitHub Actions.

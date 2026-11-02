@@ -174,3 +174,57 @@ behavior. Rejecting invalid input is often the correct result of a negative test
 empty fields. They pass when the correct error appears and access stays blocked.
 Only the valid-login case should open Products. Progress at 100% means execution
 completed; the final summary tells us whether all those cases passed.
+
+## How do API tests differ from UI tests?
+
+**Sample answer:** API tests send HTTP requests directly and check responses,
+without interacting with browser controls. UI tests verify the user-facing flow.
+API tests usually avoid browser overhead but cannot prove the UI works correctly.
+
+**Explanation and example:** Our HTTPBin tests use Requests to verify status,
+headers, and echoed data. SauceDemo tests use Playwright to fill forms and click
+buttons. These target different services for learning; the HTTPBin cases do not
+test SauceDemo's backend or our own future backend.
+
+## What are query parameters and JSON?
+
+**Sample answer:** Query parameters are key/value inputs in a URL after the question
+mark. JSON is a structured text representation of values such as objects and arrays.
+Parsing JSON does not prove a request succeeded; check status and expected content.
+
+**Explanation and example:** Requests encodes our project and test_type parameters
+for `/get`. response.json() converts the body to Python data, and we compare its
+args dictionary with our original expected inputs. This is focused field validation,
+not a full formal schema check.
+
+## What is the difference between Accept and Content-Type?
+
+**Sample answer:** Accept states which response formats the client prefers.
+Content-Type describes the actual format of a message body. They have different roles.
+
+**Explanation and example:** Our client sends Accept: application/json. We check
+the successful response declares application/json, allowing optional parameters
+such as a charset after a semicolon. A declared type alone does not prove valid
+JSON, so we also parse and check the data.
+
+## Why can an HTTP 404 be a passing test?
+
+**Sample answer:** A test passes when the observed result matches its expected
+behavior. A Not Found response is correct for an endpoint designed to return it.
+
+**Explanation and example:** HTTPBin's `/status/404` intentionally simulates that
+status. Requests returns the response without automatically raising for 404.
+We assert the exact status and disable redirects. We do not call raise_for_status
+before that check, because an expected 404 would raise an HTTPError.
+
+## Why set explicit request timeouts and use a Session fixture?
+
+**Sample answer:** Explicit timeouts prevent requests waiting indefinitely on
+connection or response inactivity. A Session shares client configuration and
+connection pooling, while a fixture gives it a clear lifetime and cleanup.
+
+**Explanation and example:** Our requests specify a 5-second connect timeout and
+15-second read timeout; that is not a strict overall 20-second deadline. A new
+Session per case avoids shared client cookies. No browser launch, fixed sleep,
+or blanket retry is needed. A timeout indicates a network/service problem to
+investigate, not permission to weaken the assertion.
