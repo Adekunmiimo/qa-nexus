@@ -139,7 +139,15 @@ def page(
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
         # A page is a browser tab. Every test starts at the same login screen.
         page = context.new_page()
-        page.goto("https://www.saucedemo.com/")
+        page.goto(
+            "https://www.saucedemo.com/",
+            wait_until="domcontentloaded",
+            timeout=30000,
+        )
+        page.locator("#user-name").wait_for(
+            state="visible",
+            timeout=15000,
+        )
         yield page
     except Exception:
         # If this fixture fails before yield, its setup report is not ready yet.
